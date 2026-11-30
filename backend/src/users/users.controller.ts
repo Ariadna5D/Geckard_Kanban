@@ -4,6 +4,7 @@ import {
   Patch,
   Body,
   BadRequestException,
+  ForbiddenException,
   UseGuards,
   Request,
   UseInterceptors,
@@ -28,6 +29,16 @@ import type { ValidatedRequest } from '../auth/interfaces/jwt-payload.interface'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PoliciesGuard } from '../casl/policies.guard';
 import { CheckPolicies } from '../casl/policies.decorator';
+import { DEMO_USERS } from '../seed/constants';
+
+const DEMO_EMAILS = new Set(DEMO_USERS.map((demoUser) => demoUser.email));
+
+// Las cuentas demo son compartidas: nadie puede cambiarlas ni borrarlas
+function assertNotDemoAccount(email: string): void {
+  if (DEMO_EMAILS.has(email)) {
+    throw new ForbiddenException('Acción desactivada en la cuenta demo.');
+  }
+}
 import { canManageUsers } from '../casl/named-policy.handlers';
 
 interface UploadedFileWithBuffer {
@@ -84,6 +95,7 @@ export class UsersController {
   @Delete('me')
   @ApiOperation({ summary: 'Eliminar cuenta del usuario logueado' })
   async deleteAccount(@Request() authenticatedRequest: ValidatedRequest) {
+    assertNotDemoAccount(authenticatedRequest.user.email);
     // Carga usuario para limpiar avatar antes de borrar la cuenta
     const currentUser = await this.usersService.findById(
       authenticatedRequest.user.sub,
@@ -135,6 +147,7 @@ export class UsersController {
     @Body() updateUserDto: UpdateUserDto,
     @UploadedFile() file?: unknown,
   ) {
+    assertNotDemoAccount(authenticatedRequest.user.email);
     const uploaded = file as UploadedFileWithBuffer | undefined;
     const shouldRemoveAvatarOnly =
       (uploaded === undefined || uploaded.buffer === undefined) &&

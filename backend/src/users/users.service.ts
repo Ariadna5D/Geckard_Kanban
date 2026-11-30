@@ -78,6 +78,13 @@ function escapeRegexSpecialChars(plainText: string): string {
 /**
  * Ajusta el limite de resultados para invitaciones
  */
+// Muestra solo el inicio del usuario y el dominio: an***@mail.com
+function maskEmail(email: string): string {
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0) return '***';
+  return email.slice(0, Math.min(2, atIndex)) + '***' + email.slice(atIndex);
+}
+
 function clampInviteSearchLimit(requestedLimit: number): number {
   let safeLimit = requestedLimit;
   if (safeLimit < 1) {
@@ -215,13 +222,12 @@ export class UsersService {
 
     // Escapa texto para evitar regex invalida o rara
     const textEscapedForRegex = escapeRegexSpecialChars(searchTextForInvite);
-    const usernameOrEmailPattern = new RegExp(textEscapedForRegex, 'i');
+    // Username por coincidencia parcial; email solo exacto para no listar correos
+    const usernamePattern = new RegExp(textEscapedForRegex, 'i');
+    const exactEmailPattern = new RegExp('^' + textEscapedForRegex + '$', 'i');
 
     const inviteSearchFilter: InviteSearchFilter = {
-      $or: [
-        { username: usernameOrEmailPattern },
-        { email: usernameOrEmailPattern },
-      ],
+      $or: [{ username: usernamePattern }, { email: exactEmailPattern }],
     };
     if (Types.ObjectId.isValid(excludeUserId)) {
       inviteSearchFilter._id = { $ne: new Types.ObjectId(excludeUserId) };
@@ -246,7 +252,7 @@ export class UsersService {
       inviteSearchResults.push({
         id: leanUser._id.toString(),
         username: leanUser.username,
-        email: leanUser.email,
+        email: maskEmail(leanUser.email),
       });
     }
     return inviteSearchResults;

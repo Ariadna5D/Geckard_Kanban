@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -39,8 +40,16 @@ function setupSwaggerIfDev(app: INestApplication): void {
  * Arranca la aplicacion
  */
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   const configService = app.get(ConfigService);
+
+  // Numero de proxies delante de la API, para que el throttler vea la IP real
+  const trustProxyHops = Number(
+    configService.get<string>('TRUST_PROXY_HOPS') ?? '1',
+  );
+  app.set('trust proxy', Number.isInteger(trustProxyHops) ? trustProxyHops : 1);
 
   // Leer entorno y origenes cors desde config
   let nodeEnv = 'development';
