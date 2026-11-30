@@ -7,6 +7,7 @@ import {
   createCheckoutSessionRequest,
 } from '@/api/billing.api';
 import { useAuthStore } from '@/store/useAuthStore';
+import { IS_DEMO } from '@/constants/demo';
 
 interface PlanCardInfo {
   id: 'free' | CheckoutPlan;
@@ -210,6 +211,14 @@ export function BillingPlansPage() {
           Elige el plan según el tamaño de tu equipo y el historial que quieras conservar.
         </p>
       </header>
+
+      {IS_DEMO && (
+        <div className="rounded-lg border border-primary-500/40 bg-primary-500/10 px-4 py-3 text-sm text-surface-800 dark:text-surface-200">
+          <strong>Demo con Stripe en modo test:</strong> no se cobra nada. Usa la
+          tarjeta <code>4242 4242 4242 4242</code>, cualquier fecha futura y
+          cualquier CVC.
+        </div>
+      )}
 
       {errorMessage !== '' ? (
         <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">

@@ -6,6 +6,7 @@ import api from '../api/axios.instance';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { useState } from 'react';
 import { BrandMark } from '@/components/comons/BrandMark';
+import { DEMO_ACCOUNT } from '@/constants/demo';
 
 // Define los datos necesarios para iniciar sesion
 interface LoginFormData {
@@ -115,6 +116,24 @@ export const LoginPage = () => {
             {isLoading ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </button>
         </form>
+
+        {DEMO_ACCOUNT && (
+          <div className="mt-4 space-y-2">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => {
+                if (DEMO_ACCOUNT) void onSubmit(DEMO_ACCOUNT);
+              }}
+              className="w-full rounded-lg border border-primary-600 py-2 px-4 font-semibold text-primary-600 transition hover:bg-primary-600/10 disabled:opacity-50 dark:border-primary-400 dark:text-primary-400"
+            >
+              Entrar con la cuenta demo
+            </button>
+            <p className="text-center text-xs text-surface-500 dark:text-surface-400">
+              Sin registro. Los datos de prueba se reinician de vez en cuando.
+            </p>
+          </div>
+        )}
 
         <p className="mt-6 text-center text-sm text-surface-600 dark:text-surface-400">
           ¿No tienes cuenta?{' '}

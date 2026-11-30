@@ -6,8 +6,9 @@ import { AppModule } from './app.module';
 import { Board } from './boards/schemas/board.schema';
 import { Task } from './tasks/schemas/task.schema';
 import { User } from './users/schemas/user.schema';
+import { Notification } from './notifications/schemas/notification.schema';
 import { seedFreeBoard, seedMainBoard, seedProBoard } from './seed/board-seeds';
-import { removePreviousDemoBoards, upsertDemoUsers } from './seed/helpers';
+import { removePreviousDemoData, upsertDemoUsers } from './seed/helpers';
 
 const seedLogger = new Logger('SeedScript');
 
@@ -22,10 +23,18 @@ async function bootstrap(): Promise<void> {
   const userModel = application.get<Model<User>>(getModelToken(User.name));
   const boardModel = application.get<Model<Board>>(getModelToken(Board.name));
   const taskModel = application.get<Model<Task>>(getModelToken(Task.name));
+  const notificationModel = application.get<Model<Notification>>(
+    getModelToken(Notification.name),
+  );
 
   try {
     // Limpiar demo anterior para evitar duplicados
-    await removePreviousDemoBoards(boardModel, taskModel);
+    await removePreviousDemoData({
+      boardModel,
+      taskModel,
+      userModel,
+      notificationModel,
+    });
     // Crear o actualizar usuarios demo
     const userIdByEmail = await upsertDemoUsers(userModel);
 

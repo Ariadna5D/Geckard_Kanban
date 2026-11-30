@@ -1,7 +1,13 @@
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { Model, Types } from 'mongoose';
 import { Board } from '../boards/schemas/board.schema';
-import { Task, TaskPriority } from '../tasks/schemas/task.schema';
+import { Notification } from '../notifications/schemas/notification.schema';
+import {
+  Task,
+  TaskLabelColor,
+  TaskPriority,
+} from '../tasks/schemas/task.schema';
 import { User } from '../users/schemas/user.schema';
 import { DEMO_BOARD_SLUGS, DEMO_PASSWORD_PLAIN, DEMO_USERS } from './constants';
 
@@ -50,21 +56,45 @@ export function findColumnIdByTitle(
   throw new Error(`Columna no encontrada: ${title}`);
 }
 
-export async function removePreviousDemoBoards(
-  boardModel: Model<Board>,
-  taskModel: Model<Task>,
-): Promise<void> {
-  // Ubica tableros demo por slug para borrarlos junto con sus tareas
-  const existingBoards = await boardModel
-    .find({ slug: { $in: [...DEMO_BOARD_SLUGS] } })
+// Deja las cuentas demo como recien creadas: borra los tableros del seed,
+// cualquier tablero creado por una cuenta demo y sus notificaciones
+export async function removePreviousDemoData(models: {
+  boardModel: Model<Board>;
+  taskModel: Model<Task>;
+  userModel: Model<User>;
+  notificationModel: Model<Notification>;
+}): Promise<void> {
+  const { boardModel, taskModel, userModel, notificationModel } = models;
+
+  const demoEmails = DEMO_USERS.map((demoUser) => demoUser.email);
+  const demoUsers = await userModel
+    .find({ email: { $in: demoEmails } })
     .select('_id')
     .lean()
     .exec();
+  const demoUserIds = demoUsers.map((demoUser) => demoUser._id);
 
-  const boardObjectIds: Types.ObjectId[] = [];
-  for (let index = 0; index < existingBoards.length; index++) {
-    boardObjectIds.push(existingBoards[index]._id);
-  }
+  const boardsToRemove = await boardModel
+    .find({
+      $or: [
+        { slug: { $in: [...DEMO_BOARD_SLUGS] } },
+        { owner: { $in: demoUserIds } },
+      ],
+    })
+    .select('_id')
+    .lean()
+    .exec();
+  const boardObjectIds = boardsToRemove.map((board) => board._id);
+
+  await notificationModel
+    .deleteMany({
+      $or: [
+        { boardId: { $in: boardObjectIds } },
+        { recipientUserId: { $in: demoUserIds } },
+      ],
+    })
+    .exec();
+
   if (boardObjectIds.length === 0) return;
 
   // Primero borra tareas hijas y despues tableros para mantener limpieza
@@ -72,14 +102,26 @@ export async function removePreviousDemoBoards(
   await boardModel.deleteMany({ _id: { $in: boardObjectIds } }).exec();
 }
 
+// El admin no usa la contraseña demo pública.
+// Sin SEED_ADMIN_PASSWORD queda con una aleatoria que nadie conoce.
+function resolveAdminPassword(): string {
+  const fromEnv = process.env.SEED_ADMIN_PASSWORD;
+  if (fromEnv !== undefined && fromEnv.length >= 12) {
+    return fromEnv;
+  }
+  return randomBytes(24).toString('base64url');
+}
+
 export async function upsertDemoUsers(
   userModel: Model<User>,
 ): Promise<Record<string, Types.ObjectId>> {
-  // Usa una sola contraseña demo para acelerar seed local
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD_PLAIN, 10);
+  const demoPasswordHash = await bcrypt.hash(DEMO_PASSWORD_PLAIN, 10);
+  const adminPasswordHash = await bcrypt.hash(resolveAdminPassword(), 10);
   const userIdByEmail: Record<string, Types.ObjectId> = {};
 
   for (const definition of DEMO_USERS) {
+    const passwordHash =
+      definition.role === 'admin' ? adminPasswordHash : demoPasswordHash;
     // Upsert por email para que el seed sea idempotente
     const updated = await userModel.findOneAndUpdate(
       { email: definition.email },
@@ -113,7 +155,7 @@ export type TaskSeedDefinition = {
   priority?: TaskPriority;
   storyPoints?: number;
   assigneeEmails: string[];
-  labels: { name: string; color: string }[];
+  labels: { name: string; color: TaskLabelColor }[];
 };
 
 export async function insertTasksForBoard(options: {
