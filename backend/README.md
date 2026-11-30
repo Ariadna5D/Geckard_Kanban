@@ -1,4 +1,4 @@
-# Backend - TFG Kanban
+# Backend · Geckard
 
 API REST y WebSocket del proyecto Kanban, implementada con NestJS y MongoDB.
 

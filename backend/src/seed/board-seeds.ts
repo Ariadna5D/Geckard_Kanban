@@ -1,342 +1,718 @@
-import { Model, Types } from 'mongoose';
-import { Board, BoardRole } from '../boards/schemas/board.schema';
-import { Task, TaskPriority } from '../tasks/schemas/task.schema';
+import { Types } from 'mongoose';
+import { BoardRole } from '../boards/schemas/board.schema';
+import { TaskPriority } from '../tasks/schemas/task.schema';
 import { DEMO_BOARD_SLUGS } from './constants';
 import {
-  buildEmptyColumns,
-  findColumnIdByTitle,
+  buildColumns,
+  insertActivity,
   insertTasksForBoard,
+  SeedModels,
 } from './helpers';
-import { buildClosedSprintRecords } from './sprint-data';
+import {
+  activeSprintStart,
+  buildClosedSprintRecords,
+  daysFrom,
+  SPRINT_LENGTH_DAYS,
+} from './sprint-data';
 
-export async function seedMainBoard(options: {
-  boardModel: Model<Board>;
-  taskModel: Model<Task>;
+type SeedContext = {
+  models: SeedModels;
   userIdByEmail: Record<string, Types.ObjectId>;
-}) {
-  // Tablero principal con mas variacion
-  const { boardModel, taskModel, userIdByEmail } = options;
-  const adminUser = userIdByEmail['admin@admin.com'];
-  const freeUser = userIdByEmail['free.demo@mail.com'];
-  const proUser = userIdByEmail['pro.demo@mail.com'];
-  const evaUser = userIdByEmail['eva.front@demo.mail'];
-  const leoUser = userIdByEmail['leo.back@demo.mail'];
-  const noaUser = userIdByEmail['noa.qa@demo.mail'];
-  const teoUser = userIdByEmail['teo.devops@demo.mail'];
+  now: Date;
+};
 
-  const columnsMain = buildEmptyColumns([
-    { title: 'backlog', order: 'a0', columnKind: 'workflow' },
-    { title: 'sprint', order: 'b0', columnKind: 'workflow' },
-    { title: 'to do', order: 'c0', columnKind: 'workflow' },
-    { title: 'doing', order: 'd0', columnKind: 'workflow' },
-    { title: 'check', order: 'e0', columnKind: 'workflow' },
-    { title: 'done', order: 'f0', columnKind: 'done' },
+const ADMIN = 'admin@admin.com';
+const PRO = 'pro.demo@mail.com';
+const FREE = 'free.demo@mail.com';
+const EVA = 'eva.front@demo.mail';
+const LEO = 'leo.back@demo.mail';
+const NOA = 'noa.qa@demo.mail';
+const TEO = 'teo.devops@demo.mail';
+
+const L = {
+  frontend: { name: 'frontend', color: 'blue' },
+  backend: { name: 'backend', color: 'green' },
+  ux: { name: 'ux', color: 'purple' },
+  bug: { name: 'bug', color: 'red' },
+  infra: { name: 'infra', color: 'orange' },
+  qa: { name: 'qa', color: 'yellow' },
+  docs: { name: 'docs', color: 'gray' },
+  pagos: { name: 'pagos', color: 'sky' },
+  tour: { name: 'tour', color: 'purple' },
+} as const;
+
+// Tablero principal: un equipo real a mitad de sprint, con historial de sprints
+export async function seedShowcaseBoard(context: SeedContext): Promise<void> {
+  const { models, userIdByEmail, now } = context;
+  const id = (email: string) => userIdByEmail[email];
+
+  const columns = buildColumns([
+    { key: 'backlog', title: 'Backlog', order: 'a0', columnKind: 'workflow' },
+    { key: 'sprint', title: 'Sprint', order: 'b0', columnKind: 'workflow' },
+    { key: 'todo', title: 'Por hacer', order: 'c0', columnKind: 'workflow' },
+    { key: 'doing', title: 'En curso', order: 'd0', columnKind: 'workflow' },
+    {
+      key: 'review',
+      title: 'En revisión',
+      order: 'e0',
+      columnKind: 'workflow',
+    },
+    { key: 'done', title: 'Hecho', order: 'f0', columnKind: 'done' },
   ]);
 
-  // Mapa rapido titulo a id
-  const columnMapMain: Record<string, Types.ObjectId> = {
-    backlog: findColumnIdByTitle(columnsMain, 'backlog'),
-    sprint: findColumnIdByTitle(columnsMain, 'sprint'),
-    'to do': findColumnIdByTitle(columnsMain, 'to do'),
-    doing: findColumnIdByTitle(columnsMain, 'doing'),
-    check: findColumnIdByTitle(columnsMain, 'check'),
-    done: findColumnIdByTitle(columnsMain, 'done'),
-  };
+  const sprintId = new Types.ObjectId();
+  const sprintStart = activeSprintStart(now);
 
-  const boardGeckard = await boardModel.create({
-    title: 'Geckard - Roadmap TFG',
+  const board = await models.boardModel.create({
+    title: 'VetCare · Portal de citas',
     slug: DEMO_BOARD_SLUGS[0],
     description:
-      'Tablero principal de demo para la exposición: variabilidad de sprints, story points, tiempos y etiquetas.',
-    owner: adminUser,
+      'Portal para que los clientes de una clínica veterinaria pidan cita, consulten el historial de su mascota y paguen online. Equipo de 5 personas, sprints de 2 semanas.',
+    owner: id(ADMIN),
     members: [
-      { user: adminUser, role: BoardRole.OWNER },
-      { user: proUser, role: BoardRole.ADMIN },
-      { user: freeUser, role: BoardRole.VIEWER },
-      { user: evaUser, role: BoardRole.EDITOR },
-      { user: leoUser, role: BoardRole.EDITOR },
-      { user: noaUser, role: BoardRole.EDITOR },
-      { user: teoUser, role: BoardRole.EDITOR },
+      { user: id(ADMIN), role: BoardRole.OWNER },
+      { user: id(PRO), role: BoardRole.ADMIN },
+      { user: id(EVA), role: BoardRole.EDITOR },
+      { user: id(LEO), role: BoardRole.EDITOR },
+      { user: id(NOA), role: BoardRole.EDITOR },
+      { user: id(TEO), role: BoardRole.EDITOR },
+      { user: id(FREE), role: BoardRole.VIEWER },
     ],
-    columns: columnsMain.map((column) => column.document),
+    columns: columns.documents,
     sprintsEnabled: true,
-    sprints: [],
+    sprints: [
+      {
+        _id: sprintId,
+        name: 'Sprint 7 · Recordatorios y pagos',
+        startedAt: sprintStart,
+        plannedEndAt: daysFrom(sprintStart, SPRINT_LENGTH_DAYS - 1, 17),
+        objective:
+          'Que el cliente reciba recordatorios de su cita y pueda pagar la consulta online.',
+      },
+    ],
+    activeSprintId: sprintId,
     closedSprintRecords: buildClosedSprintRecords({
-      columnIdByTitle: columnMapMain,
-      assigneeRotation: [
-        adminUser,
-        proUser,
-        evaUser,
-        leoUser,
-        noaUser,
-        teoUser,
-      ],
+      now,
+      columnIdByKey: columns.idByKey,
+      columnTitleByKey: columns.titleByKey,
+      assigneeRotation: [id(EVA), id(LEO), id(NOA), id(TEO), id(ADMIN)],
     }),
   });
 
-  // Carga tareas ejemplo
   await insertTasksForBoard({
-    taskModel,
-    boardObjectId: boardGeckard._id,
-    columnIdByTitle: columnMapMain,
+    taskModel: models.taskModel,
+    boardObjectId: board._id,
+    columnIdByKey: columns.idByKey,
     userIdByEmail,
+    activeSprintId: sprintId,
+    now,
     taskDefinitions: [
       {
-        title: 'Definir alcance v2 para post-TFG',
-        columnTitle: 'backlog',
+        title: 'Chat con la clínica',
+        column: 'backlog',
         order: 'a0',
         priority: TaskPriority.MEDIUM,
-        storyPoints: 3,
-        assigneeEmails: ['admin@admin.com'],
-        labels: [{ name: 'investigacion', color: 'purple' }],
-      },
-      {
-        title: 'Mejorar asistente de creación de tablero',
-        columnTitle: 'backlog',
-        order: 'a1',
-        priority: TaskPriority.HIGH,
-        storyPoints: 5,
-        assigneeEmails: ['eva.front@demo.mail'],
-        labels: [{ name: 'frontend', color: 'blue' }],
-      },
-      {
-        title: 'Sprint de accesibilidad y UX',
-        columnTitle: 'sprint',
-        order: 'b0',
-        priority: TaskPriority.MEDIUM,
-        storyPoints: 8,
-        assigneeEmails: ['eva.front@demo.mail', 'noa.qa@demo.mail'],
-        labels: [
-          { name: 'frontend', color: 'blue' },
-          { name: 'testeo', color: 'yellow' },
+        assigneeEmails: [],
+        labels: [L.frontend, L.backend],
+        votes: [
+          { email: EVA, value: 5 },
+          { email: LEO, value: 8 },
+          { email: NOA, value: 5 },
         ],
+        description: [
+          'Los clientes quieren preguntar dudas rápidas sin llamar.',
+          '',
+          '**Planning poker en curso:** tres personas ya han votado. Los votos son anónimos y la estimación final es la media redondeada a la escala de Fibonacci.',
+          '',
+          '> Abre **Planificación** y añade tu voto.',
+        ].join('\n'),
       },
       {
-        title: 'Validar permisos por columnas especiales',
-        columnTitle: 'sprint',
-        order: 'b1',
+        title: 'Integración con Google Calendar',
+        column: 'backlog',
+        order: 'a1',
+        priority: TaskPriority.LOW,
+        storyPoints: 5,
+        assigneeEmails: [],
+        labels: [L.backend],
+      },
+      {
+        title: 'Investigar app móvil nativa',
+        column: 'backlog',
+        order: 'a2',
+        priority: TaskPriority.LOW,
+        storyPoints: 13,
+        assigneeEmails: [EVA],
+        labels: [L.ux],
+        description:
+          '13 puntos: demasiado grande para un sprint. **Hay que dividirla** antes de planificarla.',
+      },
+      {
+        title: 'Recordatorio por SMS 2 h antes',
+        column: 'sprint',
+        order: 'b0',
         priority: TaskPriority.HIGH,
         storyPoints: 5,
-        assigneeEmails: ['leo.back@demo.mail'],
-        labels: [{ name: 'backend', color: 'green' }],
+        assigneeEmails: [LEO],
+        labels: [L.backend],
+        inActiveSprint: true,
       },
       {
-        title: 'Refactor auth guards para membresías',
-        columnTitle: 'to do',
+        title: 'Pantalla de pago en móvil',
+        column: 'sprint',
+        order: 'b1',
+        priority: TaskPriority.MEDIUM,
+        storyPoints: 3,
+        assigneeEmails: [EVA],
+        labels: [L.frontend, L.ux],
+        inActiveSprint: true,
+      },
+      {
+        title: 'Recordatorio por email 24 h antes',
+        column: 'todo',
         order: 'c0',
         priority: TaskPriority.HIGH,
         storyPoints: 8,
-        assigneeEmails: ['leo.back@demo.mail'],
-        labels: [{ name: 'backend', color: 'green' }],
+        assigneeEmails: [LEO, EVA],
+        labels: [L.backend, L.frontend],
+        dueDate: daysFrom(now, 4, 15),
+        inActiveSprint: true,
+        description: [
+          '## Objetivo',
+          'Reducir las citas perdidas avisando al cliente **24 horas antes**.',
+          '',
+          '## Criterios de aceptación',
+          '- El email incluye mascota, veterinario, fecha y dirección',
+          '- Enlace para **cancelar o cambiar** la cita',
+          '- No se envía si la cita ya está cancelada',
+          '',
+          '## Notas técnicas',
+          'Tarea programada cada 15 min que busca citas en la ventana `[+24h, +24h15m]` y las mete en la cola de envíos.',
+          '',
+          '- Mascota: `appointments.petId`',
+          '- Veterinario: `appointments.vetId`',
+        ].join('\n'),
+        checklist: [
+          { text: 'Plantilla aprobada por la clínica', checked: true },
+          { text: 'Consulta de citas en la ventana de 24 h', checked: true },
+          { text: 'Tarea programada', checked: false },
+          { text: 'Enlace para cancelar la cita', checked: false },
+          { text: 'Tests de integración', checked: false },
+        ],
+        links: [
+          {
+            url: 'https://docs.nestjs.com/techniques/task-scheduling',
+            title: 'NestJS · Task scheduling',
+          },
+          {
+            url: 'https://www.mongodb.com/docs/manual/core/index-ttl/',
+            title: 'MongoDB · Índices TTL',
+          },
+        ],
       },
       {
-        title: 'Escribir pruebas de regresión de login',
-        columnTitle: 'to do',
+        title: 'Tests e2e del flujo de pago',
+        column: 'todo',
         order: 'c1',
         priority: TaskPriority.MEDIUM,
         storyPoints: 3,
-        assigneeEmails: ['noa.qa@demo.mail'],
-        labels: [{ name: 'testeo', color: 'yellow' }],
+        assigneeEmails: [NOA],
+        labels: [L.qa],
+        inActiveSprint: true,
       },
       {
-        title: 'Automatizar backup nocturno en prod',
-        columnTitle: 'doing',
+        title: 'Pago de la consulta con Stripe',
+        column: 'doing',
         order: 'd0',
         priority: TaskPriority.URGENT,
         storyPoints: 13,
-        assigneeEmails: ['teo.devops@demo.mail'],
-        labels: [
-          { name: 'despliegue', color: 'orange' },
-          { name: 'backend', color: 'green' },
+        assigneeEmails: [LEO, TEO],
+        labels: [L.pagos, L.backend],
+        dueDate: daysFrom(now, 2, 17),
+        inActiveSprint: true,
+        description:
+          'Checkout de Stripe para pagar la consulta al reservar. El plan se confirma **solo** cuando llega el webhook firmado.',
+        checklist: [
+          { text: 'Productos y precios en Stripe', checked: true },
+          { text: 'Sesión de checkout', checked: true },
+          { text: 'Página de pago correcto', checked: true },
+          { text: 'Webhook con verificación de firma', checked: false },
+        ],
+        links: [
+          {
+            url: 'https://docs.stripe.com/payments/checkout',
+            title: 'Stripe Checkout',
+          },
         ],
       },
       {
-        title: 'Corregir drift de orden en drag and drop',
-        columnTitle: 'doing',
+        title: 'Bug: hora errónea tras el cambio de horario',
+        column: 'doing',
         order: 'd1',
         priority: TaskPriority.HIGH,
-        storyPoints: 5,
-        assigneeEmails: ['eva.front@demo.mail', 'leo.back@demo.mail'],
-        labels: [
-          { name: 'bug', color: 'red' },
-          { name: 'frontend', color: 'blue' },
-        ],
+        storyPoints: 3,
+        assigneeEmails: [EVA],
+        labels: [L.bug, L.frontend],
+        dueDate: daysFrom(now, -1, 12),
+        inActiveSprint: true,
+        description:
+          'Las citas de la semana del cambio de hora se muestran una hora antes. Guardar en UTC y convertir solo al pintar.',
       },
       {
-        title: 'Revisar checklist de release final',
-        columnTitle: 'check',
+        title: 'Plantilla del email de recordatorio',
+        column: 'review',
         order: 'e0',
         priority: TaskPriority.MEDIUM,
         storyPoints: 2,
-        assigneeEmails: ['admin@admin.com', 'teo.devops@demo.mail'],
-        labels: [{ name: 'documentacion', color: 'gray' }],
+        assigneeEmails: [EVA, NOA],
+        labels: [L.ux, L.frontend],
+        inActiveSprint: true,
       },
       {
-        title: 'Auditoría final de permisos por rol',
-        columnTitle: 'check',
+        title: 'Webhook de pagos con verificación de firma',
+        column: 'review',
         order: 'e1',
         priority: TaskPriority.HIGH,
-        storyPoints: 3,
-        assigneeEmails: ['admin@admin.com', 'noa.qa@demo.mail'],
-        labels: [
-          { name: 'backend', color: 'green' },
-          { name: 'testeo', color: 'yellow' },
-        ],
+        storyPoints: 5,
+        assigneeEmails: [LEO],
+        labels: [L.pagos, L.backend],
+        inActiveSprint: true,
       },
       {
-        title: 'Entrega memoria técnica',
-        columnTitle: 'done',
+        title: 'Modelo de datos de recordatorios',
+        column: 'done',
         order: 'f0',
         priority: TaskPriority.MEDIUM,
-        storyPoints: 5,
-        assigneeEmails: ['admin@admin.com'],
-        labels: [{ name: 'documentacion', color: 'gray' }],
+        storyPoints: 3,
+        assigneeEmails: [LEO],
+        labels: [L.backend],
+        inActiveSprint: true,
       },
       {
-        title: 'Pipeline CI/CD estable',
-        columnTitle: 'done',
+        title: 'Cola de envíos con reintentos',
+        column: 'done',
         order: 'f1',
         priority: TaskPriority.HIGH,
-        storyPoints: 8,
-        assigneeEmails: ['teo.devops@demo.mail'],
-        labels: [{ name: 'despliegue', color: 'orange' }],
+        storyPoints: 5,
+        assigneeEmails: [TEO],
+        labels: [L.infra, L.backend],
+        inActiveSprint: true,
+      },
+      {
+        title: 'Diseño del recibo de pago',
+        column: 'done',
+        order: 'f2',
+        priority: TaskPriority.LOW,
+        storyPoints: 2,
+        assigneeEmails: [EVA],
+        labels: [L.ux],
+        inActiveSprint: true,
+      },
+    ],
+  });
+
+  await insertActivity({
+    activityModel: models.activityModel,
+    boardObjectId: board._id,
+    userIdByEmail,
+    now,
+    entries: [
+      {
+        email: ADMIN,
+        entityType: 'sprint',
+        action: 'sprint.created',
+        message: 'Inició el sprint «Sprint 7 · Recordatorios y pagos».',
+        minutesAgo: 5 * 24 * 60,
+      },
+      {
+        email: TEO,
+        entityType: 'task',
+        action: 'task.moved',
+        message: 'Movió «Cola de envíos con reintentos» a Hecho.',
+        minutesAgo: 2 * 24 * 60,
+      },
+      {
+        email: EVA,
+        entityType: 'task',
+        action: 'task.moved',
+        message: 'Movió «Plantilla del email de recordatorio» a En revisión.',
+        minutesAgo: 26 * 60,
+      },
+      {
+        email: LEO,
+        entityType: 'task',
+        action: 'task.updated',
+        message:
+          'Completó un punto del checklist en «Pago de la consulta con Stripe».',
+        minutesAgo: 5 * 60,
+      },
+      {
+        email: NOA,
+        entityType: 'task',
+        action: 'task.storypoints.voted',
+        message: 'Votó story points en «Chat con la clínica».',
+        minutesAgo: 3 * 60,
+      },
+      {
+        email: EVA,
+        entityType: 'task',
+        action: 'task.moved',
+        message:
+          'Movió «Bug: hora errónea tras el cambio de horario» a En curso.',
+        minutesAgo: 90,
       },
     ],
   });
 }
 
-export async function seedFreeBoard(options: {
-  boardModel: Model<Board>;
-  taskModel: Model<Task>;
-  userIdByEmail: Record<string, Types.ObjectId>;
-}) {
-  // Tablero sencillo para plan free
-  const { boardModel, taskModel, userIdByEmail } = options;
-  const adminUser = userIdByEmail['admin@admin.com'];
-  const freeUser = userIdByEmail['free.demo@mail.com'];
+// Tablero guiado: cada tarjeta explica una funcion y como probarla
+export async function seedTourBoard(context: SeedContext): Promise<void> {
+  const { models, userIdByEmail, now } = context;
+  const id = (email: string) => userIdByEmail[email];
 
-  const columnsFree = buildEmptyColumns([
-    { title: 'to do', order: 'a0', columnKind: 'workflow' },
-    { title: 'doing', order: 'b0', columnKind: 'workflow' },
-    { title: 'done', order: 'c0', columnKind: 'done' },
+  const columns = buildColumns([
+    { key: 'try', title: 'Por probar', order: 'a0', columnKind: 'workflow' },
+    { key: 'trying', title: 'Probando', order: 'b0', columnKind: 'workflow' },
+    { key: 'done', title: 'Hecho', order: 'c0', columnKind: 'done' },
   ]);
-  const columnMapFree: Record<string, Types.ObjectId> = {
-    'to do': findColumnIdByTitle(columnsFree, 'to do'),
-    doing: findColumnIdByTitle(columnsFree, 'doing'),
-    done: findColumnIdByTitle(columnsFree, 'done'),
-  };
 
-  const freeBoard = await boardModel.create({
-    title: 'Plan Free - tablero básico',
-    slug: DEMO_BOARD_SLUGS[1],
+  const board = await models.boardModel.create({
+    title: 'Empieza aquí · Tour de Geckard',
+    slug: DEMO_BOARD_SLUGS[2],
     description:
-      'Tablero simple para enseñar limitaciones del plan Free en la demo.',
-    owner: freeUser,
+      'Cada tarjeta es una función de Geckard. Ábrela, sigue los pasos y muévela a Hecho.',
+    owner: id(PRO),
     members: [
-      { user: freeUser, role: BoardRole.OWNER },
-      { user: adminUser, role: BoardRole.ADMIN },
+      { user: id(PRO), role: BoardRole.OWNER },
+      { user: id(EVA), role: BoardRole.EDITOR },
+      { user: id(NOA), role: BoardRole.VIEWER },
     ],
-    columns: columnsFree.map((column) => column.document),
+    columns: columns.documents,
     sprintsEnabled: false,
     sprints: [],
     closedSprintRecords: [],
   });
 
   await insertTasksForBoard({
-    taskModel,
-    boardObjectId: freeBoard._id,
-    columnIdByTitle: columnMapFree,
+    taskModel: models.taskModel,
+    boardObjectId: board._id,
+    columnIdByKey: columns.idByKey,
     userIdByEmail,
+    now,
     taskDefinitions: [
       {
-        title: 'Crear primer tablero',
-        columnTitle: 'done',
+        title: '1 · Arrástrame a «Probando»',
+        column: 'try',
+        order: 'a0',
+        priority: TaskPriority.HIGH,
+        storyPoints: 1,
+        assigneeEmails: [PRO],
+        labels: [L.tour],
+        description: [
+          'Las tarjetas se mueven con **drag and drop** entre columnas y dentro de cada una.',
+          '',
+          '- En el móvil: mantén pulsado un momento y arrastra',
+          '- El orden se guarda al instante (ordenación fraccional: solo se actualiza la tarjeta movida)',
+          '- También puedes reordenar las columnas',
+        ].join('\n'),
+        checklist: [
+          { text: 'Mover esta tarjeta a «Probando»', checked: false },
+          { text: 'Reordenar dentro de una columna', checked: false },
+          { text: 'Probarlo en el móvil', checked: false },
+        ],
+      },
+      {
+        title: '2 · Ábreme: Markdown, checklist y enlaces',
+        column: 'try',
+        order: 'a1',
+        priority: TaskPriority.MEDIUM,
+        storyPoints: 2,
+        assigneeEmails: [PRO],
+        labels: [L.tour, L.docs],
+        dueDate: daysFrom(now, 3, 17),
+        description: [
+          'La descripción admite **Markdown**:',
+          '',
+          '- **negrita**, *cursiva* y `código`',
+          '- listas y [enlaces](https://github.com/Ariadna5D/Geckard_Kanban)',
+          '',
+          'Mira también las otras secciones del panel:',
+          '',
+          '- **Etiquetas**: clasificar',
+          '- **Planificación**: prioridad, fecha límite y puntos',
+          '- **Personas**: asignar',
+          '',
+          'Pulsa **Editar** para ver el texto original.',
+        ].join('\n'),
+        checklist: [
+          { text: 'Leer la descripción', checked: true },
+          { text: 'Marcar este punto', checked: false },
+          { text: 'Añadir un punto nuevo (Enter)', checked: false },
+        ],
+        links: [
+          {
+            url: 'https://github.com/Ariadna5D/Geckard_Kanban',
+            title: 'Código de Geckard en GitHub',
+          },
+        ],
+      },
+      {
+        title: '3 · Vota los story points',
+        column: 'try',
+        order: 'a2',
+        priority: TaskPriority.MEDIUM,
+        assigneeEmails: [],
+        labels: [L.tour],
+        votes: [
+          { email: EVA, value: 3 },
+          { email: NOA, value: 5 },
+        ],
+        description: [
+          '**Planning poker** integrado: cada miembro vota en la escala de Fibonacci (1, 2, 3, 5, 8, 13).',
+          '',
+          '- Los votos son **anónimos**',
+          '- La estimación es la media, ajustada a la escala',
+          '- Ya han votado dos personas: abre **Planificación** y vota tú',
+        ].join('\n'),
+      },
+      {
+        title: '4 · Atajos de teclado',
+        column: 'try',
+        order: 'a3',
+        priority: TaskPriority.LOW,
+        storyPoints: 1,
+        assigneeEmails: [],
+        labels: [L.tour],
+        description: [
+          '- `Enter`: abrir la tarjeta enfocada',
+          '- `Espacio`: asignarte o quitarte',
+          '- `Ctrl/Cmd + Enter`: guardar en el detalle',
+          '- `Esc`: cancelar una edición',
+          '',
+          'La lista completa está en ⚙️ → **Atajos de teclado**.',
+        ].join('\n'),
+      },
+      {
+        title: '5 · Filtra y ordena',
+        column: 'try',
+        order: 'a4',
+        priority: TaskPriority.LOW,
+        storyPoints: 2,
+        assigneeEmails: [],
+        labels: [L.tour],
+        description:
+          'En el tablero **VetCare**, usa **Filtro** (prioridad, etiquetas y búsqueda por título) y **Ordenar** en la barra superior. Prueba a ver solo los `bug` de prioridad alta.',
+      },
+      {
+        title: '6 · Invita a alguien y prueba los roles',
+        column: 'trying',
+        order: 'b0',
+        priority: TaskPriority.MEDIUM,
+        storyPoints: 3,
+        assigneeEmails: [PRO, EVA],
+        labels: [L.tour],
+        description: [
+          'Cada tablero tiene sus propios permisos:',
+          '',
+          '- **Propietario**: todo, incluido borrar el tablero',
+          '- **Admin**: gestionar miembros y la configuración',
+          '- **Editor**: crear, editar y mover tarjetas y columnas',
+          '- **Viewer**: solo ver',
+          '',
+          'Pulsa **Invitar** o ve a ⚙️ → **Lista de participantes**. En el backend lo controla CASL con políticas por tablero.',
+        ].join('\n'),
+      },
+      {
+        title: '7 · Mira la campana 🔔',
+        column: 'trying',
+        order: 'b1',
+        priority: TaskPriority.HIGH,
+        storyPoints: 1,
+        assigneeEmails: [PRO],
+        labels: [L.tour],
+        description:
+          'Eva te ha invitado a otro tablero. Las invitaciones llegan **en tiempo real por WebSocket**. Acéptala y el tablero aparecerá en tu inicio.',
+      },
+      {
+        title: '8 · Sprints y dashboard',
+        column: 'try',
+        order: 'a5',
+        priority: TaskPriority.HIGH,
+        storyPoints: 5,
+        assigneeEmails: [],
+        labels: [L.tour],
+        description: [
+          'Ve al tablero **VetCare · Portal de citas**:',
+          '',
+          '1. En el desplegable **Vista**, elige un sprint cerrado para ver su resumen: porcentaje completado, ritmo diario, puntos y etiquetas',
+          '2. O **cierra el sprint activo** y mira cómo se genera su resumen al momento',
+        ].join('\n'),
+      },
+      {
+        title: '9 · Planes y pagos con Stripe (modo test)',
+        column: 'try',
+        order: 'a6',
+        priority: TaskPriority.MEDIUM,
+        storyPoints: 3,
+        assigneeEmails: [],
+        labels: [L.tour, L.pagos],
+        description: [
+          'En **Comprar plan** puedes pasar a Team. Es Stripe en **modo test**: no se cobra nada.',
+          '',
+          '- Tarjeta: `4242 4242 4242 4242`',
+          '- Fecha: cualquiera futura · CVC: cualquiera',
+          '',
+          'El plan cambia cuando el backend recibe el webhook firmado de Stripe.',
+        ].join('\n'),
+      },
+      {
+        title: '10 · Historial y archivado',
+        column: 'try',
+        order: 'a7',
+        priority: TaskPriority.LOW,
+        storyPoints: 1,
+        assigneeEmails: [],
+        labels: [L.tour],
+        description:
+          'En ⚙️ → **Actividad del tablero** se registra cada cambio. Las tarjetas y columnas se **archivan** antes de borrarse, y se pueden restaurar desde ⚙️.',
+      },
+      {
+        title: 'Entrar sin registrarte',
+        column: 'done',
         order: 'c0',
         priority: TaskPriority.LOW,
         storyPoints: 1,
-        assigneeEmails: ['free.demo@mail.com'],
-        labels: [{ name: 'onboarding', color: 'sky' }],
+        assigneeEmails: [PRO],
+        labels: [L.tour],
+        description:
+          'Ya está 🎉 Los datos de la demo se reinician cada hora: rompe lo que quieras.',
       },
     ],
   });
 }
 
-export async function seedProBoard(options: {
-  boardModel: Model<Board>;
-  taskModel: Model<Task>;
-  userIdByEmail: Record<string, Types.ObjectId>;
-}) {
-  // Tablero pro con actividad media
-  const { boardModel, taskModel, userIdByEmail } = options;
-  const adminUser = userIdByEmail['admin@admin.com'];
-  const proUser = userIdByEmail['pro.demo@mail.com'];
-  const evaUser = userIdByEmail['eva.front@demo.mail'];
-  const noaUser = userIdByEmail['noa.qa@demo.mail'];
+// Tablero ajeno con una invitacion pendiente: demuestra las notificaciones
+export async function seedInviteBoard(context: SeedContext): Promise<void> {
+  const { models, userIdByEmail, now } = context;
+  const id = (email: string) => userIdByEmail[email];
 
-  const columnsPro = buildEmptyColumns([
-    { title: 'backlog', order: 'a0', columnKind: 'workflow' },
-    { title: 'doing', order: 'b0', columnKind: 'workflow' },
-    { title: 'done', order: 'c0', columnKind: 'done' },
+  const columns = buildColumns([
+    { key: 'todo', title: 'Por hacer', order: 'a0', columnKind: 'workflow' },
+    { key: 'doing', title: 'En curso', order: 'b0', columnKind: 'workflow' },
+    { key: 'done', title: 'Hecho', order: 'c0', columnKind: 'done' },
   ]);
-  const columnMapPro: Record<string, Types.ObjectId> = {
-    backlog: findColumnIdByTitle(columnsPro, 'backlog'),
-    doing: findColumnIdByTitle(columnsPro, 'doing'),
-    done: findColumnIdByTitle(columnsPro, 'done'),
-  };
 
-  const proBoard = await boardModel.create({
-    title: 'Plan Pro - equipo pequeño',
-    slug: DEMO_BOARD_SLUGS[2],
+  const title = 'Web corporativa · Rediseño';
+  const board = await models.boardModel.create({
+    title,
+    slug: DEMO_BOARD_SLUGS[3],
     description:
-      'Tablero para usuario Pro con más actividad que Free pero menos que Team.',
-    owner: proUser,
+      'Nueva web de la clínica: más rápida, accesible y con reserva directa.',
+    owner: id(EVA),
     members: [
-      { user: proUser, role: BoardRole.OWNER },
-      { user: adminUser, role: BoardRole.ADMIN },
-      { user: evaUser, role: BoardRole.EDITOR },
-      { user: noaUser, role: BoardRole.EDITOR },
+      { user: id(EVA), role: BoardRole.OWNER },
+      { user: id(NOA), role: BoardRole.EDITOR },
     ],
-    columns: columnsPro.map((column) => column.document),
-    sprintsEnabled: true,
+    columns: columns.documents,
+    sprintsEnabled: false,
     sprints: [],
     closedSprintRecords: [],
   });
 
   await insertTasksForBoard({
-    taskModel,
-    boardObjectId: proBoard._id,
-    columnIdByTitle: columnMapPro,
+    taskModel: models.taskModel,
+    boardObjectId: board._id,
+    columnIdByKey: columns.idByKey,
     userIdByEmail,
+    now,
     taskDefinitions: [
       {
-        title: 'Analizar embudo de conversión',
-        columnTitle: 'backlog',
-        order: 'a0',
-        priority: TaskPriority.MEDIUM,
-        storyPoints: 3,
-        assigneeEmails: ['pro.demo@mail.com'],
-        labels: [{ name: 'investigacion', color: 'purple' }],
-      },
-      {
-        title: 'Corregir bug de filtros en dashboard',
-        columnTitle: 'doing',
+        title: 'Auditoría de accesibilidad',
+        column: 'doing',
         order: 'b0',
         priority: TaskPriority.HIGH,
         storyPoints: 5,
-        assigneeEmails: ['eva.front@demo.mail', 'pro.demo@mail.com'],
-        labels: [
-          { name: 'bug', color: 'red' },
-          { name: 'frontend', color: 'blue' },
-        ],
+        assigneeEmails: [NOA],
+        labels: [L.qa, L.ux],
       },
       {
-        title: 'Suite de smoke tests semanal',
-        columnTitle: 'done',
-        order: 'c0',
+        title: 'Nueva página de servicios',
+        column: 'todo',
+        order: 'a0',
         priority: TaskPriority.MEDIUM,
+        storyPoints: 3,
+        assigneeEmails: [EVA],
+        labels: [L.frontend],
+      },
+      {
+        title: 'Optimizar imágenes',
+        column: 'done',
+        order: 'c0',
+        priority: TaskPriority.LOW,
         storyPoints: 2,
-        assigneeEmails: ['noa.qa@demo.mail'],
-        labels: [{ name: 'testeo', color: 'yellow' }],
+        assigneeEmails: [EVA],
+        labels: [L.frontend],
+      },
+    ],
+  });
+
+  await models.notificationModel.create({
+    recipientUserId: id(PRO),
+    actorUserId: id(EVA),
+    actorEmail: EVA,
+    type: 'board_invite',
+    status: 'pending',
+    isRead: false,
+    title: 'Invitación a tablero',
+    message: `Te han invitado al tablero «${title}» como editor.`,
+    boardInvite: {
+      boardId: board._id,
+      boardTitle: title,
+      boardSlug: DEMO_BOARD_SLUGS[3],
+      role: BoardRole.EDITOR,
+    },
+    createdAt: new Date(now.getTime() - 12 * 60 * 1000),
+  });
+}
+
+// Tablero sencillo de la cuenta Free
+export async function seedFreeBoard(context: SeedContext): Promise<void> {
+  const { models, userIdByEmail, now } = context;
+  const id = (email: string) => userIdByEmail[email];
+
+  const columns = buildColumns([
+    { key: 'todo', title: 'Por hacer', order: 'a0', columnKind: 'workflow' },
+    { key: 'doing', title: 'En curso', order: 'b0', columnKind: 'workflow' },
+    { key: 'done', title: 'Hecho', order: 'c0', columnKind: 'done' },
+  ]);
+
+  const board = await models.boardModel.create({
+    title: 'Mi primer tablero',
+    slug: DEMO_BOARD_SLUGS[1],
+    description: 'Tablero sencillo de la cuenta con plan Free.',
+    owner: id(FREE),
+    members: [{ user: id(FREE), role: BoardRole.OWNER }],
+    columns: columns.documents,
+    sprintsEnabled: false,
+    sprints: [],
+    closedSprintRecords: [],
+  });
+
+  await insertTasksForBoard({
+    taskModel: models.taskModel,
+    boardObjectId: board._id,
+    columnIdByKey: columns.idByKey,
+    userIdByEmail,
+    now,
+    taskDefinitions: [
+      {
+        title: 'Crear mi primer tablero',
+        column: 'done',
+        order: 'c0',
+        priority: TaskPriority.LOW,
+        storyPoints: 1,
+        assigneeEmails: [FREE],
+        labels: [L.docs],
       },
     ],
   });

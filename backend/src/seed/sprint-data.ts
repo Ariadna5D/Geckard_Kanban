@@ -1,243 +1,231 @@
 import { Types } from 'mongoose';
+import type { TaskLabelColor } from '../tasks/schemas/task.schema';
 
-type SprintDefinition = {
-  name: string;
-  startedAt: Date;
-  plannedEndAt: Date;
-  closedAt: Date;
-  snapshots: number;
-  completedRatio: number;
-  avgPoints: number;
-  timelineDays: 7 | 10;
+type SeedLabel = { name: string; color: TaskLabelColor };
+
+export const SPRINT_LENGTH_DAYS = 14;
+
+// El sprint activo empezo hace 5 dias: la demo siempre parece reciente
+export function activeSprintStart(now: Date): Date {
+  return daysFrom(now, -5, 9);
+}
+
+export function daysFrom(base: Date, days: number, hourUtc = 10): Date {
+  const result = new Date(base);
+  result.setUTCDate(result.getUTCDate() + days);
+  result.setUTCHours(hourUtc, 0, 0, 0);
+  return result;
+}
+
+const LABELS: Record<string, SeedLabel> = {
+  frontend: { name: 'frontend', color: 'blue' },
+  backend: { name: 'backend', color: 'green' },
+  ux: { name: 'ux', color: 'purple' },
+  bug: { name: 'bug', color: 'red' },
+  infra: { name: 'infra', color: 'orange' },
+  qa: { name: 'qa', color: 'yellow' },
+  docs: { name: 'docs', color: 'gray' },
+  pagos: { name: 'pagos', color: 'sky' },
 };
 
-function demoDate(year: number, month: number, day: number): Date {
-  // Fecha fija en utc
-  return new Date(Date.UTC(year, month - 1, day, 11, 0, 0, 0));
-}
+type ClosedSprintDefinition = {
+  name: string;
+  objective: string;
+  completedRatio: number;
+  pointsOffset: number;
+  labels: SeedLabel[];
+  titles: string[];
+};
 
-function buildSprintDefinitions(): SprintDefinition[] {
-  // Define sprints cerrados de ejemplo
-  return [
-    {
-      name: 'Sprint 01 - Despliegue',
-      startedAt: demoDate(2026, 2, 20),
-      plannedEndAt: demoDate(2026, 2, 27),
-      closedAt: demoDate(2026, 2, 28),
-      snapshots: 16,
-      completedRatio: 0.56,
-      avgPoints: 2,
-      timelineDays: 7,
-    },
-    {
-      name: 'Sprint 02 - Diseno',
-      startedAt: demoDate(2026, 2, 28),
-      plannedEndAt: demoDate(2026, 3, 7),
-      closedAt: demoDate(2026, 3, 8),
-      snapshots: 20,
-      completedRatio: 0.65,
-      avgPoints: 3,
-      timelineDays: 10,
-    },
-    {
-      name: 'Sprint 03 - Gestion de usuarios',
-      startedAt: demoDate(2026, 3, 8),
-      plannedEndAt: demoDate(2026, 3, 15),
-      closedAt: demoDate(2026, 3, 16),
-      snapshots: 18,
-      completedRatio: 0.61,
-      avgPoints: 3,
-      timelineDays: 7,
-    },
-    {
-      name: 'Sprint 04 - Gestion de tablero',
-      startedAt: demoDate(2026, 3, 16),
-      plannedEndAt: demoDate(2026, 3, 23),
-      closedAt: demoDate(2026, 3, 24),
-      snapshots: 22,
-      completedRatio: 0.73,
-      avgPoints: 4,
-      timelineDays: 10,
-    },
-    {
-      name: 'Sprint 05 - Gestion de permisos',
-      startedAt: demoDate(2026, 3, 24),
-      plannedEndAt: demoDate(2026, 3, 31),
-      closedAt: demoDate(2026, 4, 1),
-      snapshots: 19,
-      completedRatio: 0.58,
-      avgPoints: 3,
-      timelineDays: 7,
-    },
-    {
-      name: 'Sprint 06 - Desarrollo Scrum',
-      startedAt: demoDate(2026, 4, 1),
-      plannedEndAt: demoDate(2026, 4, 10),
-      closedAt: demoDate(2026, 4, 11),
-      snapshots: 24,
-      completedRatio: 0.69,
-      avgPoints: 5,
-      timelineDays: 10,
-    },
-    {
-      name: 'Sprint 07 - Pulido',
-      startedAt: demoDate(2026, 4, 11),
-      plannedEndAt: demoDate(2026, 4, 30),
-      closedAt: demoDate(2026, 4, 30),
-      snapshots: 20,
-      completedRatio: 0.79,
-      avgPoints: 3,
-      timelineDays: 10,
-    },
-  ];
-}
+// Del mas antiguo al mas reciente
+const CLOSED_SPRINTS: ClosedSprintDefinition[] = [
+  {
+    name: 'Sprint 1 · Cimientos',
+    objective: 'Repositorio, entorno con Docker y despliegue continuo.',
+    completedRatio: 0.6,
+    pointsOffset: 1,
+    labels: [LABELS.infra, LABELS.backend, LABELS.docs],
+    titles: [
+      'Configurar monorepo y linters',
+      'Docker Compose de desarrollo',
+      'Pipeline de CI con tests',
+      'Esquema inicial de base de datos',
+      'Documentar arranque en local',
+      'Variables de entorno por entorno',
+    ],
+  },
+  {
+    name: 'Sprint 2 · Diseño',
+    objective: 'Sistema de diseño y prototipo navegable del portal.',
+    completedRatio: 0.68,
+    pointsOffset: 2,
+    labels: [LABELS.ux, LABELS.frontend, LABELS.docs],
+    titles: [
+      'Guía de estilos y paleta',
+      'Prototipo del flujo de cita',
+      'Componentes base: botones y formularios',
+      'Test de usabilidad con 5 clientes',
+      'Diseño responsive del calendario',
+      'Iconografía de especies',
+    ],
+  },
+  {
+    name: 'Sprint 3 · Cuentas',
+    objective: 'Registro, login y perfil de cliente con sus mascotas.',
+    completedRatio: 0.64,
+    pointsOffset: 3,
+    labels: [LABELS.backend, LABELS.frontend, LABELS.qa, LABELS.bug],
+    titles: [
+      'Registro con verificación de email',
+      'Login con JWT y refresco de sesión',
+      'Ficha de mascota con foto',
+      'Recuperar contraseña',
+      'Tests e2e de registro',
+      'Bug: sesión caducada sin aviso',
+    ],
+  },
+  {
+    name: 'Sprint 4 · Agenda',
+    objective: 'Calendario de huecos libres por veterinario.',
+    completedRatio: 0.73,
+    pointsOffset: 4,
+    labels: [LABELS.backend, LABELS.frontend, LABELS.bug],
+    titles: [
+      'API de huecos disponibles',
+      'Vista semanal del calendario',
+      'Bloquear festivos y vacaciones',
+      'Bug: doble reserva en el mismo hueco',
+      'Filtro por veterinario',
+      'Caché de disponibilidad',
+    ],
+  },
+  {
+    name: 'Sprint 5 · Reservas',
+    objective: 'Pedir, cambiar y cancelar citas desde el móvil.',
+    completedRatio: 0.7,
+    pointsOffset: 2,
+    labels: [LABELS.frontend, LABELS.backend, LABELS.qa],
+    titles: [
+      'Flujo de reserva en 3 pasos',
+      'Cancelar cita hasta 24 h antes',
+      'Reprogramar cita',
+      'Confirmación por email',
+      'Pruebas en móvil táctil',
+      'Accesibilidad del formulario',
+    ],
+  },
+  {
+    name: 'Sprint 6 · Historial',
+    objective: 'Historial clínico y vacunas visibles para el cliente.',
+    completedRatio: 0.8,
+    pointsOffset: 3,
+    labels: [LABELS.backend, LABELS.ux, LABELS.docs, LABELS.qa],
+    titles: [
+      'Historial clínico por mascota',
+      'Calendario de vacunas',
+      'Exportar historial a PDF',
+      'Permisos: solo el dueño ve la ficha',
+      'Auditoría de accesos',
+      'Manual de uso para recepción',
+    ],
+  },
+];
 
-function extraLabelPoolForSprint(
-  sprintTheme: string,
-): { name: string; color: string }[] {
-  // Ajusta etiquetas segun tema
-  if (sprintTheme.includes('despliegue')) {
-    return [
-      { name: 'documentacion', color: 'gray' },
-      { name: 'despliegue', color: 'orange' },
-      { name: 'backend', color: 'green' },
-      { name: 'testeo', color: 'yellow' },
-    ];
-  }
-  if (sprintTheme.includes('diseno')) {
-    return [
-      { name: 'frontend', color: 'blue' },
-      { name: 'documentacion', color: 'gray' },
-      { name: 'investigacion', color: 'purple' },
-      { name: 'testeo', color: 'yellow' },
-    ];
-  }
-  if (sprintTheme.includes('usuarios')) {
-    return [
-      { name: 'backend', color: 'green' },
-      { name: 'testeo', color: 'yellow' },
-      { name: 'bug', color: 'red' },
-      { name: 'documentacion', color: 'gray' },
-    ];
-  }
-  if (sprintTheme.includes('tablero')) {
-    return [
-      { name: 'frontend', color: 'blue' },
-      { name: 'backend', color: 'green' },
-      { name: 'bug', color: 'red' },
-      { name: 'investigacion', color: 'purple' },
-    ];
-  }
-  if (sprintTheme.includes('permisos')) {
-    return [
-      { name: 'backend', color: 'green' },
-      { name: 'testeo', color: 'yellow' },
-      { name: 'documentacion', color: 'gray' },
-      { name: 'bug', color: 'red' },
-    ];
-  }
-  if (sprintTheme.includes('scrum')) {
-    return [
-      { name: 'documentacion', color: 'gray' },
-      { name: 'investigacion', color: 'purple' },
-      { name: 'frontend', color: 'blue' },
-      { name: 'backend', color: 'green' },
-    ];
-  }
-  return [
-    { name: 'documentacion', color: 'gray' },
-    { name: 'bug', color: 'red' },
-    { name: 'testeo', color: 'yellow' },
-    { name: 'frontend', color: 'blue' },
-  ];
-}
+const SHARED_TITLES = [
+  'Revisión de código pendiente',
+  'Refactor de servicios compartidos',
+  'Mejorar mensajes de error',
+  'Subir cobertura de tests',
+  'Optimizar consultas lentas',
+  'Actualizar dependencias',
+  'Pulir estados vacíos',
+  'Revisar textos con recepción',
+  'Monitorizar errores en producción',
+  'Limpiar deuda técnica',
+  'Corregir alineación en tablet',
+  'Revisar rendimiento en móvil',
+  'Traducir mensajes de validación',
+  'Añadir logs de auditoría',
+];
+
+const BASE_LABELS = [
+  LABELS.frontend,
+  LABELS.backend,
+  LABELS.ux,
+  LABELS.qa,
+  LABELS.bug,
+  LABELS.docs,
+];
 
 export function buildClosedSprintRecords(options: {
-  columnIdByTitle: Record<string, Types.ObjectId>;
+  now: Date;
+  columnIdByKey: Record<string, Types.ObjectId>;
+  columnTitleByKey: Record<string, string>;
   assigneeRotation: Types.ObjectId[];
 }): Record<string, unknown>[] {
-  const { columnIdByTitle, assigneeRotation } = options;
-  const baseLabels = [
-    { name: 'frontend', color: 'blue' },
-    { name: 'backend', color: 'green' },
-    { name: 'despliegue', color: 'orange' },
-    { name: 'bug', color: 'red' },
-    { name: 'documentacion', color: 'gray' },
-    { name: 'investigacion', color: 'purple' },
-    { name: 'testeo', color: 'yellow' },
-  ];
+  const { now, columnIdByKey, columnTitleByKey, assigneeRotation } = options;
   const pointsPattern = [1, 2, 3, 5, 8, 13] as const;
-  const sprints = buildSprintDefinitions();
+  const pendingKeys = ['review', 'doing', 'todo', 'sprint', 'backlog'];
+  const firstStart = daysFrom(
+    activeSprintStart(now),
+    -SPRINT_LENGTH_DAYS * CLOSED_SPRINTS.length,
+    9,
+  );
 
-  return sprints.map((sprint, sprintIndex) => {
-    const sprintId = new Types.ObjectId();
-    const completedCount = Math.floor(sprint.snapshots * sprint.completedRatio);
-    const sprintTheme = sprint.name.toLowerCase();
-    const extraPool = extraLabelPoolForSprint(sprintTheme);
+  return CLOSED_SPRINTS.map((sprint, sprintIndex) => {
+    const startedAt = daysFrom(firstStart, SPRINT_LENGTH_DAYS * sprintIndex, 9);
+    const plannedEndAt = daysFrom(startedAt, SPRINT_LENGTH_DAYS - 1, 17);
+    const closedAt = daysFrom(startedAt, SPRINT_LENGTH_DAYS, 8);
 
-    const taskSnapshots = Array.from({ length: sprint.snapshots }).map(
-      (_, taskIndex) => {
-        // Marca completadas segun ratio del sprint
-        const wasCompleted = taskIndex < completedCount;
-        const normalized = taskIndex + sprintIndex;
-        const assignee = assigneeRotation[taskIndex % assigneeRotation.length];
-        const points =
-          pointsPattern[(taskIndex + sprint.avgPoints) % pointsPattern.length];
+    const titles = [
+      ...sprint.titles,
+      ...SHARED_TITLES.slice(sprintIndex, sprintIndex + 10 + (sprintIndex % 4)),
+    ];
+    const completedCount = Math.floor(titles.length * sprint.completedRatio);
 
-        const taskDate = new Date(sprint.startedAt);
-        taskDate.setUTCDate(
-          taskDate.getUTCDate() + (normalized % sprint.timelineDays),
-        );
-        taskDate.setUTCHours(9 + (taskIndex % 8), 20, 0, 0);
+    const taskSnapshots = titles.map((title, taskIndex) => {
+      const wasCompleted = taskIndex < completedCount;
+      const normalized = taskIndex + sprintIndex;
+      const points =
+        pointsPattern[(taskIndex + sprint.pointsOffset) % pointsPattern.length];
 
-        const selectedLabels: { name: string; color: string }[] = [
-          baseLabels[normalized % baseLabels.length],
-        ];
-        if (normalized % 2 === 0) {
-          selectedLabels.push(extraPool[normalized % extraPool.length]);
-        }
-        if (normalized % 5 === 0) {
-          selectedLabels.push(extraPool[(normalized + 1) % extraPool.length]);
-        }
-        const labelsAtClose = selectedLabels.filter(
-          (label, index, arr) =>
-            arr.findIndex((candidate) => candidate.name === label.name) ===
-            index,
-        );
+      // Reparte los cierres por los dias laborables del sprint
+      const taskDate = daysFrom(startedAt, (normalized * 3) % 12, 9);
+      taskDate.setUTCHours(9 + (taskIndex % 8), 20, 0, 0);
 
-        // Si no esta completada, queda en columna intermedia
-        const incompleteColumns = [
-          { key: 'check', title: 'check' },
-          { key: 'doing', title: 'doing' },
-          { key: 'to do', title: 'to do' },
-          { key: 'sprint', title: 'sprint' },
-          { key: 'backlog', title: 'backlog' },
-        ] as const;
-        const fallback =
-          incompleteColumns[normalized % incompleteColumns.length];
+      const labels: SeedLabel[] = [
+        sprint.labels[taskIndex % sprint.labels.length],
+      ];
+      if (normalized % 3 === 0) {
+        const extra = BASE_LABELS[normalized % BASE_LABELS.length];
+        if (extra.name !== labels[0].name) labels.push(extra);
+      }
 
-        return {
-          taskId: new Types.ObjectId(),
-          title: `${sprint.name} · Item ${taskIndex + 1}`,
-          columnId: wasCompleted
-            ? columnIdByTitle.done
-            : columnIdByTitle[fallback.key],
-          columnTitleAtClose: wasCompleted ? 'done' : fallback.title,
-          wasCompleted,
-          storyPointsWhenDone: wasCompleted ? points : undefined,
-          taskUpdatedAtAtClose: taskDate,
-          assigneeIdsAtClose: [assignee],
-          labelsAtClose,
-        };
-      },
-    );
+      const pendingKey = pendingKeys[normalized % pendingKeys.length];
+      const columnKey = wasCompleted ? 'done' : pendingKey;
+
+      return {
+        taskId: new Types.ObjectId(),
+        title,
+        columnId: columnIdByKey[columnKey],
+        columnTitleAtClose: columnTitleByKey[columnKey],
+        wasCompleted,
+        storyPointsWhenDone: wasCompleted ? points : undefined,
+        taskUpdatedAtAtClose: taskDate,
+        assigneeIdsAtClose: [
+          assigneeRotation[taskIndex % assigneeRotation.length],
+        ],
+        labelsAtClose: labels,
+      };
+    });
 
     return {
-      sprintId,
+      sprintId: new Types.ObjectId(),
       sprintName: sprint.name,
-      closedAt: sprint.closedAt,
-      startedAt: sprint.startedAt,
-      plannedEndAt: sprint.plannedEndAt,
+      objective: sprint.objective,
+      closedAt,
+      startedAt,
+      plannedEndAt,
       taskSnapshots,
     };
   });

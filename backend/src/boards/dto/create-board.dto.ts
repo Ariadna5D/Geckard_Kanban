@@ -6,7 +6,7 @@ export class CreateBoardDto {
    * Titulo visible del tablero
    */
   @ApiProperty({
-    example: 'Proyecto de TFG',
+    example: 'Portal de citas',
     description: 'Titulo del tablero',
   })
   // Campo principal para identificar tablero
