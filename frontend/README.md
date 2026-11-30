@@ -1,4 +1,4 @@
-# Frontend - TFG Kanban
+# Frontend · Geckard
 
 Cliente web del proyecto Kanban, construido con React, Vite y TypeScript.
 
