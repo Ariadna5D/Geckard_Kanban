@@ -23,7 +23,6 @@
 > **[geckard.ariadnadelgado.dev](https://geckard.ariadnadelgado.dev)** → pulsa **«Entrar con la cuenta demo»**. Sin registro.
 >
 > - Empieza por el tablero **«Empieza aquí · Tour de Geckard»**: cada tarjeta es una función con los pasos para probarla.
-> - Los pagos usan **Stripe en modo test**: tarjeta `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
 > - Los datos de la demo **se reinician cada hora**. Rompe lo que quieras.
 
 <p align="center">
