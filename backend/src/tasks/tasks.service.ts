@@ -15,6 +15,7 @@ import {
   TaskChecklistItem,
   STORY_POINT_SCALE,
   StoryPointValue,
+  TaskPriority,
 } from './schemas/task.schema';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -32,7 +33,7 @@ type TaskCreatePayload = {
   links: TaskLink[];
   checklist: TaskChecklistItem[];
   assigneeIds?: string[];
-  priority?: string;
+  priority?: TaskPriority;
   dueDate?: string;
   storyPoints?: number;
   sprintId?: Types.ObjectId;

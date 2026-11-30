@@ -1,8 +1,8 @@
 name: Despliegue con Docker TFG
 
+# Desactivado: el runner self-hosted (Raspberry Pi) ya no existe.
+# El despliegue actual es con Dokploy en el VPS.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

@@ -1,9 +1,14 @@
 # Etapa de construccion
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
+# Vite mete estas variables al compilar, no al arrancar
+ARG VITE_DEMO_EMAIL
+ARG VITE_DEMO_PASSWORD
+ENV VITE_DEMO_EMAIL=$VITE_DEMO_EMAIL
+ENV VITE_DEMO_PASSWORD=$VITE_DEMO_PASSWORD
 RUN npm run build
 
 # Etapa de servidor
