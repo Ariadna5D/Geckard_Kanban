@@ -371,9 +371,11 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
   const id = (email: string) => userIdByEmail[email];
 
   const columns = buildColumns([
-    { key: 'try', title: 'Por probar', order: 'a0', columnKind: 'workflow' },
-    { key: 'trying', title: 'Probando', order: 'b0', columnKind: 'workflow' },
-    { key: 'done', title: 'Hecho', order: 'c0', columnKind: 'done' },
+    { key: 'basics', title: 'Lo básico', order: 'a0', columnKind: 'workflow' },
+    { key: 'team', title: 'En equipo', order: 'b0', columnKind: 'workflow' },
+    { key: 'plan', title: 'Planifica', order: 'c0', columnKind: 'workflow' },
+    { key: 'more', title: 'Y además', order: 'd0', columnKind: 'workflow' },
+    { key: 'done', title: 'Hecho', order: 'e0', columnKind: 'done' },
   ]);
 
   const board = await models.boardModel.create({
@@ -401,8 +403,8 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
     now,
     taskDefinitions: [
       {
-        title: '1 · Arrástrame a «Probando»',
-        column: 'try',
+        title: '1 · Arrástrame a «Hecho»',
+        column: 'basics',
         order: 'a0',
         priority: TaskPriority.HIGH,
         storyPoints: 1,
@@ -416,14 +418,14 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
           '- También puedes reordenar las columnas',
         ].join('\n'),
         checklist: [
-          { text: 'Mover esta tarjeta a «Probando»', checked: false },
+          { text: 'Mover esta tarjeta a «Hecho»', checked: false },
           { text: 'Reordenar dentro de una columna', checked: false },
           { text: 'Probarlo en el móvil', checked: false },
         ],
       },
       {
         title: '2 · Ábreme: Markdown, checklist y enlaces',
-        column: 'try',
+        column: 'basics',
         order: 'a1',
         priority: TaskPriority.MEDIUM,
         storyPoints: 2,
@@ -457,9 +459,9 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
         ],
       },
       {
-        title: '3 · Vota los story points',
-        column: 'try',
-        order: 'a2',
+        title: '4 · Vota los story points',
+        column: 'team',
+        order: 'b0',
         priority: TaskPriority.MEDIUM,
         assigneeEmails: [],
         labels: [L.tour],
@@ -476,9 +478,9 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
         ].join('\n'),
       },
       {
-        title: '4 · Atajos de teclado',
-        column: 'try',
-        order: 'a3',
+        title: '3 · Atajos de teclado',
+        column: 'basics',
+        order: 'a2',
         priority: TaskPriority.LOW,
         storyPoints: 1,
         assigneeEmails: [],
@@ -493,9 +495,9 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
         ].join('\n'),
       },
       {
-        title: '5 · Filtra y ordena',
-        column: 'try',
-        order: 'a4',
+        title: '7 · Filtra y ordena',
+        column: 'plan',
+        order: 'c0',
         priority: TaskPriority.LOW,
         storyPoints: 2,
         assigneeEmails: [],
@@ -504,9 +506,9 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
           'En el tablero **VetCare**, usa **Filtro** (prioridad, etiquetas y búsqueda por título) y **Ordenar** en la barra superior. Prueba a ver solo los `bug` de prioridad alta.',
       },
       {
-        title: '6 · Invita a alguien y prueba los roles',
-        column: 'trying',
-        order: 'b0',
+        title: '5 · Invita a alguien y prueba los roles',
+        column: 'team',
+        order: 'b1',
         priority: TaskPriority.MEDIUM,
         storyPoints: 3,
         assigneeEmails: [PRO, EVA],
@@ -523,9 +525,9 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
         ].join('\n'),
       },
       {
-        title: '7 · Mira la campana 🔔',
-        column: 'trying',
-        order: 'b1',
+        title: '6 · Mira la campana 🔔',
+        column: 'team',
+        order: 'b2',
         priority: TaskPriority.HIGH,
         storyPoints: 1,
         assigneeEmails: [PRO],
@@ -535,8 +537,8 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
       },
       {
         title: '8 · Sprints y dashboard',
-        column: 'try',
-        order: 'a5',
+        column: 'plan',
+        order: 'c1',
         priority: TaskPriority.HIGH,
         storyPoints: 5,
         assigneeEmails: [],
@@ -550,8 +552,8 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
       },
       {
         title: '9 · Planes y pagos con Stripe (modo test)',
-        column: 'try',
-        order: 'a6',
+        column: 'more',
+        order: 'd0',
         priority: TaskPriority.MEDIUM,
         storyPoints: 3,
         assigneeEmails: [],
@@ -567,8 +569,8 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
       },
       {
         title: '10 · Historial y archivado',
-        column: 'try',
-        order: 'a7',
+        column: 'more',
+        order: 'd1',
         priority: TaskPriority.LOW,
         storyPoints: 1,
         assigneeEmails: [],
@@ -579,7 +581,7 @@ export async function seedTourBoard(context: SeedContext): Promise<void> {
       {
         title: 'Entrar sin registrarte',
         column: 'done',
-        order: 'c0',
+        order: 'e0',
         priority: TaskPriority.LOW,
         storyPoints: 1,
         assigneeEmails: [PRO],
